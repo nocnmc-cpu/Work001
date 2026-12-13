@@ -1632,12 +1632,12 @@
   </footer>
 
   <script>
-  const SD_LIFF_WELCOMED_KEY = 'sd_liff_welcomed_session'; // คีย์ป้องกันการส่งข้อความต้อนรับซ้ำในเซสชันเดิม (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
+  const SD_LIFF_WELCOMED_KEY = 'sd_liff_welcomed_session'; // กันส่งข้อความต้อนรับซ้ำเมื่อรีเฟรชหน้าเว็บ (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
 
   function isOpenedFromLineApp() {
     try {
       const ua = navigator.userAgent || '';
-      return /\bLine\b/i.test(ua) || /\bLIFF\b/i.test(ua); // ตรวจสอบว่าเปิดจากแอป LINE หรือไม่ (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
+      return /\bLine\b/i.test(ua) || /\bLIFF\b/i.test(ua); // ทำงานเฉพาะเมื่อเปิดจากแอป LINE / LIFF (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
     } catch (e) {
       return false;
     }
@@ -1658,18 +1658,13 @@
 
   async function sendWelcomeMessageViaLiff(text) {
     if (typeof liff === 'undefined' || !liff.isInClient() || !text) {
-      return; // ส่งข้อความเข้าห้องแชทได้เฉพาะเมื่อเปิดผ่านแอป LINE (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
+      return; // ส่งเข้าห้องแชทได้เฉพาะเมื่อเปิดผ่านแอป LINE (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
     }
     try {
       if (sessionStorage.getItem(SD_LIFF_WELCOMED_KEY) === '1') {
-        return; // ข้ามการส่งซ้ำเมื่อรีเฟรชหน้าจอ (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
+        return; // ข้ามการส่งซ้ำเมื่อรีเฟรชหน้าเว็บ (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
       }
-      await liff.sendMessages([
-        {
-          type: 'text',
-          text: text
-        }
-      ]);
+      await liff.sendMessages([{ type: 'text', text: text }]);
       sessionStorage.setItem(SD_LIFF_WELCOMED_KEY, '1');
     } catch (err) {
       console.warn('LIFF sendMessages error:', err);
@@ -1678,9 +1673,8 @@
 
   function initServiceDeskLiff() {
     if (!isOpenedFromLineApp() || typeof liff === 'undefined') {
-      return; // หากเปิดจากเบราว์เซอร์ปกติข้างนอก ให้ข้ามการทำงาน LIFF (เป็นคำอธิบาย ไม่ใช่ส่วนของคำสั่งจริง)
+      return;
     }
-
     if (typeof google === 'undefined' || !google.script || !google.script.run) {
       return;
     }
@@ -1689,7 +1683,7 @@
       .withSuccessHandler(async (env) => {
         const liffId = env && env.liffId ? String(env.liffId).trim() : '';
         if (!liffId) {
-          console.warn('ยังไม่ได้ตั้งค่า LIFF ID ใน Script Properties');
+          console.warn('ยังไม่ได้ตั้งค่า LIFF_ID ใน Script Properties');
           return;
         }
 
@@ -1701,20 +1695,16 @@
           }
 
           const profile = await liff.getProfile();
-          const payload = {
-            userId: profile.userId,
-            displayName: profile.displayName,
-            pictureUrl: profile.pictureUrl || ''
-          };
-
-          // บันทึก userId ลง Google Sheet อีกไฟล์ (LIFF_SPREADSHEET_ID)
           google.script.run
             .withSuccessHandler(async () => {
-              const welcomeMsg = buildWelcomeLiffMessage(profile.displayName);
-              await sendWelcomeMessageViaLiff(welcomeMsg);
+              await sendWelcomeMessageViaLiff(buildWelcomeLiffMessage(profile.displayName));
             })
             .withFailureHandler((err) => console.error('Save LIFF user error:', err))
-            .recordServiceDeskLiffAccess(payload);
+            .recordServiceDeskLiffAccess({
+              userId: profile.userId,
+              displayName: profile.displayName,
+              pictureUrl: profile.pictureUrl || ''
+            });
         } catch (err) {
           console.error('LIFF init error:', err);
         }
@@ -1726,7 +1716,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     initServiceDeskLiff();
   });
-  </script>
+</script>
 
   <script>
     let employeesList = [];
